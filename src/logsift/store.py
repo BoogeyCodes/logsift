@@ -14,6 +14,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from logsift.alerts import AlertRule
 from logsift.models import Level, Record
 
 _SCHEMA = """
@@ -36,6 +37,14 @@ CREATE TABLE IF NOT EXISTS records (
     fields      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_records_dataset ON records(dataset_id, id);
+CREATE TABLE IF NOT EXISTS alerts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    threshold   INTEGER NOT NULL,
+    params      TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
 """
 
 
@@ -118,9 +127,50 @@ class LogStore:
         with self._lock:
             return int(self._conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0])
 
+    # -- saved alert rules -------------------------------------------------
+
+    def add_rule(self, rule: AlertRule) -> AlertRule:
+        """Persist an alert rule, returning it with the assigned ``id``."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO alerts (name, kind, threshold, params, created_at) VALUES (?, ?, ?, ?, ?)",
+                (rule.name, rule.kind, rule.threshold, rule.params_json(), _now()),
+            )
+            rule.id = int(cur.lastrowid)
+        return rule
+
+    def list_rules(self) -> list[AlertRule]:
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM alerts ORDER BY id ASC").fetchall()
+        return [self._rule(row) for row in rows]
+
+    def get_rule(self, rule_id: int) -> AlertRule | None:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM alerts WHERE id = ?", (rule_id,)).fetchone()
+        return self._rule(row) if row else None
+
+    def delete_rule(self, rule_id: int) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute("DELETE FROM alerts WHERE id = ?", (rule_id,))
+        return cur.rowcount > 0
+
+    def rule_count(self) -> int:
+        with self._lock:
+            return int(self._conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0])
+
     @staticmethod
     def _dataset(row: sqlite3.Row) -> Dataset:
         return Dataset(row["id"], row["name"], row["source"], row["created_at"], row["line_count"])
+
+    @staticmethod
+    def _rule(row: sqlite3.Row) -> AlertRule:
+        return AlertRule.from_row(
+            id=row["id"],
+            name=row["name"],
+            kind=row["kind"],
+            threshold=row["threshold"],
+            params=row["params"],
+        )
 
     @staticmethod
     def _record(row: sqlite3.Row) -> Record:
