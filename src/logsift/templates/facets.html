@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Facets — {{ dataset.name }} — Logsift{% endblock %}
+{% block crumb %}<a href="/">datasets</a> / <a href="/datasets/{{ dataset.id }}">{{ dataset.name }}</a> / facets{% endblock %}
+{% block content %}
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+  <div>
+    <h1 style="margin:0">Field facets</h1>
+    <span class="muted">{{ dataset.name }} · {{ "{:,}".format(shown) }} records in view</span>
+  </div>
+  <div class="subnav" style="margin:0">
+    <a class="btn ghost sm" href="/datasets/{{ dataset.id }}">← Dashboard</a>
+    <a class="btn ghost sm" href="/datasets/{{ dataset.id }}/facets.json{% if request.url.query %}?{{ request.url.query }}{% endif %}">View JSON</a>
+  </div>
+</div>
+
+{% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
+
+{% if facets.numeric %}
+<div class="card">
+  <h2>Latency &amp; numeric percentiles</h2>
+  <table>
+    <thead><tr><th>Field</th><th>Count</th><th>Min</th><th>p50</th><th>p90</th><th>p99</th><th>Max</th><th>Mean</th></tr></thead>
+    <tbody>
+    {% for n in facets.numeric %}
+      <tr>
+        <td class="mono" style="color:var(--accent);font-weight:650">{{ n.name }}</td>
+        <td>{{ "{:,}".format(n.count) }}</td>
+        <td class="mono">{{ n.min | round(1) }}</td>
+        <td class="mono">{{ n.percentiles[50] | round(1) }}</td>
+        <td class="mono">{{ n.percentiles[90] | round(1) }}</td>
+        <td class="mono" style="color:var(--warn);font-weight:650">{{ n.percentiles[99] | round(1) }}</td>
+        <td class="mono">{{ n.max | round(1) }}</td>
+        <td class="mono">{{ n.mean | round(1) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if facets.fields %}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" class="cols">
+    {% for f in facets.fields %}
+      <div class="card">
+        <h2 style="text-transform:none;letter-spacing:0">
+          <span class="mono" style="color:var(--accent)">{{ f.name }}</span>
+          <span class="muted" style="font-weight:400;font-size:12px">· {{ "{:,}".format(f.present) }} records, {{ f.distinct }} distinct</span>
+        </h2>
+        {% set top_count = f.top[0].count if f.top else 1 %}
+        {% for v in f.top %}
+          <div class="bar-row">
+            <span class="lab mono" title="{{ v.value }}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ v.value }}</span>
+            <span class="track"><span class="fill" style="width:{{ (100.0 * v.count / top_count) | round(1) }}%"></span></span>
+            <span class="cnt">{{ "{:,}".format(v.count) }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card"><p class="muted">No structured fields in this view.</p></div>
+{% endif %}
+
+<style>@media (max-width:640px){.cols{grid-template-columns:1fr !important}}</style>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Compare — Logsift{% endblock %}
+{% block crumb %}compare datasets{% endblock %}
+{% block content %}
+
+<h1>Compare two datasets</h1>
+<p class="muted">Diff a baseline against a candidate — a deploy before and after, say — to see the change
+  in volume and error rate, which error patterns are new, which disappeared, and what moved most.</p>
+
+<form method="get" action="/compare" class="card" style="margin-bottom:16px">
+  <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end">
+    <div>
+      <label for="a">Baseline (A)</label>
+      <select id="a" name="a">
+        {% for d in datasets %}<option value="{{ d.id }}" {% if a and a.id == d.id %}selected{% endif %}>{{ d.name }} (#{{ d.id }})</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="b">Candidate (B)</label>
+      <select id="b" name="b">
+        {% for d in datasets %}<option value="{{ d.id }}" {% if b and b.id == d.id %}selected{% endif %}>{{ d.name }} (#{{ d.id }})</option>{% endfor %}
+      </select>
+    </div>
+    <div><button class="btn" type="submit">Compare</button></div>
+  </div>
+</form>
+
+{% if result %}
+<div class="tiles">
+  <div class="tile"><div class="label">Lines A → B</div>
+    <div class="value" style="font-size:19px">{{ "{:,}".format(result.a_total) }} → {{ "{:,}".format(result.b_total) }}</div>
+    <div class="{{ 'delta-up' if result.total_delta > 0 else ('delta-down' if result.total_delta < 0 else 'delta-flat') }}" style="font-size:13px">
+      {{ '+' if result.total_delta > 0 else '' }}{{ "{:,}".format(result.total_delta) }}</div></div>
+  <div class="tile"><div class="label">Error rate A</div><div class="value" style="font-size:20px">{{ result.a_error_rate }}%</div></div>
+  <div class="tile"><div class="label">Error rate B</div><div class="value error" style="font-size:20px">{{ result.b_error_rate }}%</div>
+    <div class="{{ 'delta-up' if result.error_rate_delta > 0 else ('delta-down' if result.error_rate_delta < 0 else 'delta-flat') }}" style="font-size:13px">
+      {{ '+' if result.error_rate_delta > 0 else '' }}{{ result.error_rate_delta | round(2) }} pts</div></div>
+  <div class="tile"><div class="label">New error patterns</div><div class="value error">{{ result.new_error_templates | length }}</div></div>
+  <div class="tile"><div class="label">Resolved patterns</div><div class="value accent">{{ result.gone_error_templates | length }}</div></div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" class="cols">
+  <div class="card">
+    <h2>New error patterns (only in B)</h2>
+    {% if result.new_error_templates %}
+      <table><tbody>
+        {% for t in result.new_error_templates %}
+          <tr><td class="num delta-up" style="width:1%">+{{ t.b }}</td><td class="mono" style="font-size:12.5px">{{ t.template }}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    {% else %}<p class="muted">No new error patterns in B.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Resolved patterns (only in A)</h2>
+    {% if result.gone_error_templates %}
+      <table><tbody>
+        {% for t in result.gone_error_templates %}
+          <tr><td class="num delta-down" style="width:1%">−{{ t.a }}</td><td class="mono" style="font-size:12.5px">{{ t.template }}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    {% else %}<p class="muted">No patterns disappeared.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>By level</h2>
+  <table>
+    <thead><tr><th>Level</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
+    <tbody>
+    {% for d in result.level_deltas %}
+      <tr>
+        <td><span class="lvl lvl-{{ d.level }}">{{ d.level }}</span></td>
+        <td>{{ "{:,}".format(d.a) }}</td>
+        <td>{{ "{:,}".format(d.b) }}</td>
+        <td class="{{ 'delta-up' if d.delta > 0 else ('delta-down' if d.delta < 0 else 'delta-flat') }}">{{ '+' if d.delta > 0 else '' }}{{ d.delta }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Top movers</h2>
+  {% if result.top_movers %}
+    <table>
+      <thead><tr><th>Δ</th><th>A</th><th>B</th><th>Pattern</th></tr></thead>
+      <tbody>
+      {% for t in result.top_movers %}
+        <tr>
+          <td class="{{ 'delta-up' if t.delta > 0 else 'delta-down' }}" style="width:1%">{{ '+' if t.delta > 0 else '' }}{{ t.delta }}</td>
+          <td class="muted" style="width:1%">{{ t.a }}</td>
+          <td class="muted" style="width:1%">{{ t.b }}</td>
+          <td class="mono" style="font-size:12.5px">{{ t.template }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}<p class="muted">Nothing moved between these datasets.</p>{% endif %}
+</div>
+
+<p class="muted" style="font-size:13px"><a href="/compare.json?a={{ a.id }}&amp;b={{ b.id }}">View this comparison as JSON →</a></p>
+{% elif datasets | length < 2 %}
+  <div class="card"><p class="muted">Add at least two datasets to compare.</p></div>
+{% endif %}
+
+<style>@media (max-width:640px){.cols{grid-template-columns:1fr !important}}</style>
+{% endblock %}

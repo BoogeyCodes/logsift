@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Pattern — {{ dataset.name }} — Logsift{% endblock %}
+{% block crumb %}<a href="/">datasets</a> / <a href="/datasets/{{ dataset.id }}">{{ dataset.name }}</a> / pattern{% endblock %}
+{% block content %}
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+  <div>
+    <h1 style="margin:0">Pattern drill-down</h1>
+    <span class="mono muted" style="font-size:13px">{{ pattern }}</span>
+  </div>
+  <a class="btn ghost sm" href="/datasets/{{ dataset.id }}">← Dashboard</a>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="label">Matches</div><div class="value accent">{{ "{:,}".format(shown) }}</div></div>
+  <div class="tile"><div class="label">Span</div><div class="value" style="font-size:19px">{{ span }}</div></div>
+  <div class="tile"><div class="label">First</div><div class="value" style="font-size:14px">{{ summary.first_ts.strftime('%H:%M:%S') if summary.first_ts else '—' }}</div></div>
+  <div class="tile"><div class="label">Last</div><div class="value" style="font-size:14px">{{ summary.last_ts.strftime('%H:%M:%S') if summary.last_ts else '—' }}</div></div>
+</div>
+
+{% if shown == 0 %}
+  <div class="card"><p class="muted">No records match this pattern.</p></div>
+{% else %}
+
+{% if timeline %}
+<div class="card">
+  <h2>When it happened</h2>
+  <div style="display:flex;align-items:flex-end;gap:2px;height:100px;padding-top:6px">
+    {% for b in timeline %}
+      <div title="{{ b.date }} · {{ b.total }} lines" style="flex:1;min-width:2px;height:100%;display:flex;flex-direction:column;justify-content:flex-end">
+        <div style="height:{{ b.height }}%;background:var(--accent);border-radius:2px 2px 0 0{% if b.spike %};outline:2px solid var(--warn);outline-offset:1px{% endif %}"></div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>By level</h2>
+  {% for lv in levels %}
+    <div class="bar-row">
+      <span class="lab"><span class="lvl lvl-{{ lv.name }}">{{ lv.name }}</span></span>
+      <span class="track"><span class="fill" style="width:{{ lv.pct }}%"></span></span>
+      <span class="cnt">{{ "{:,}".format(lv.count) }} · {{ lv.pct }}%</span>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Example payloads <span class="muted" style="text-transform:none;letter-spacing:0">— first {{ records | length }}</span></h2>
+  <table>
+    <thead><tr><th style="width:1%">Time</th><th style="width:1%">Level</th><th>Message</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+      <tr>
+        <td class="mono muted" style="white-space:nowrap">{{ r.timestamp.strftime('%H:%M:%S') if r.timestamp else '—' }}</td>
+        <td><span class="lvl lvl-{{ r.level.name }}">{{ r.level.name if r.level.name != 'UNKNOWN' else '?' }}</span></td>
+        <td>
+          <span>{{ r.message or r.raw }}</span>
+          {% for k, v in r.fields.items() %}<code style="font-size:11.5px;margin-left:6px;color:var(--muted)">{{ k }}={{ v }}</code>{% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endif %}
+{% endblock %}

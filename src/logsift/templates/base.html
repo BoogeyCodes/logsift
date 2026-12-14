@@ -50,6 +50,21 @@
   .lvl-ERROR{color:var(--error);background:rgba(248,81,73,.15)} .lvl-FATAL{color:var(--fatal);background:rgba(219,97,221,.16)}
   .lvl-UNKNOWN{color:var(--muted);background:rgba(139,148,158,.12)}
   footer.site { margin-top:30px; color:var(--muted); font-size:13px; text-align:center; }
+  nav.top { display:flex; gap:4px; margin-bottom:18px; border-bottom:1px solid var(--border); }
+  nav.top a { color:var(--muted); padding:8px 14px; font-size:13px; font-weight:600; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  nav.top a:hover { color:var(--text); text-decoration:none; }
+  nav.top a.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .delta-up { color:var(--error); font-weight:650; } .delta-down { color:var(--info); font-weight:650; }
+  .delta-flat { color:var(--muted); }
+  .pill { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:20px; letter-spacing:0.3px; text-transform:uppercase; }
+  .pill.ok { color:var(--info); background:rgba(63,185,80,.14); }
+  .pill.fired { color:var(--error); background:rgba(248,81,73,.16); }
+  .bar-row { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; }
+  .bar-row .track { flex:1; height:8px; background:var(--panel-2); border-radius:5px; overflow:hidden; }
+  .bar-row .fill { height:100%; background:var(--accent); border-radius:5px; }
+  .bar-row .lab { min-width:120px; } .bar-row .cnt { min-width:52px; text-align:right; color:var(--muted); }
+  .spike-flag { color:var(--warn); font-weight:650; }
+  .subnav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
 </style>
 </head>
 <body>
@@ -58,6 +73,11 @@
       <a href="/" class="brand">Log<span class="dot">sift</span></a>
       <span class="crumb">{% block crumb %}log analysis console{% endblock %}</span>
     </header>
+    <nav class="top">
+      <a href="/" class="{{ 'active' if nav == 'datasets' else '' }}">Datasets</a>
+      <a href="/compare" class="{{ 'active' if nav == 'compare' else '' }}">Compare</a>
+      <a href="/alerts" class="{{ 'active' if nav == 'alerts' else '' }}">Alerts</a>
+    </nav>
     {% block content %}{% endblock %}
     <footer class="site">
       <a href="https://github.com/BoogeyCodes/logsift">logsift</a> · filter &amp; summarise logs, CLI or console

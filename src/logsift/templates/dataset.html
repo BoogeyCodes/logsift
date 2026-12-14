@@ -11,6 +11,14 @@
   <a class="btn ghost sm" href="/datasets/{{ dataset.id }}.json{% if params %}?{{ request.url.query }}{% endif %}">View JSON</a>
 </div>
 
+<div class="subnav">
+  {% set qs = '?' ~ request.url.query if request.url.query else '' %}
+  <a class="btn ghost sm" href="/datasets/{{ dataset.id }}/facets{{ qs }}">Facets</a>
+  <a class="btn ghost sm" href="/compare?a={{ dataset.id }}">Compare</a>
+  <a class="btn ghost sm" href="/datasets/{{ dataset.id }}/export.jsonl{{ qs }}">Export JSONL</a>
+  <a class="btn ghost sm" href="/datasets/{{ dataset.id }}/export.csv{{ qs }}">Export CSV</a>
+</div>
+
 {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
 
 <div class="tiles">
@@ -45,17 +53,19 @@
 
 {% if timeline %}
 <div class="card">
-  <h2>Volume over time (errors in red)</h2>
+  <h2>Volume over time (errors in red)
+    {% if spike_count %}<span class="spike-flag" style="text-transform:none;letter-spacing:0;margin-left:6px">· {{ spike_count }} spike{{ 's' if spike_count != 1 else '' }} flagged</span>{% endif %}</h2>
   <div style="display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:6px">
     {% for b in timeline %}
-      <div title="{{ b.date }} · {{ b.total }} lines, {{ b.errors }} errors"
+      <div title="{{ b.date }} · {{ b.total }} lines, {{ b.errors }} errors{% if b.spike %} · {{ b.spike_kind }} spike{% endif %}"
            style="flex:1;min-width:2px;height:100%;display:flex;flex-direction:column;justify-content:flex-end">
-        <div style="height:{{ b.height }}%;background:var(--debug);border-radius:2px 2px 0 0;position:relative">
+        <div style="height:{{ b.height }}%;background:var(--debug);border-radius:2px 2px 0 0;position:relative{% if b.spike %};outline:2px solid var(--warn);outline-offset:1px{% endif %}">
           <div style="position:absolute;bottom:0;left:0;right:0;height:{{ (b.error_height / b.height * 100) if b.height else 0 }}%;background:var(--error);border-radius:2px 2px 0 0"></div>
         </div>
       </div>
     {% endfor %}
   </div>
+  {% if spike_count %}<p class="muted" style="font-size:12px;margin:10px 0 0">Buckets outlined in amber are volume or error outliers (more than 2σ above the mean).</p>{% endif %}
 </div>
 {% endif %}
 
@@ -87,10 +97,11 @@
 </div>
 
 <div class="card">
-  <h2>Top message patterns</h2>
+  <h2>Top message patterns <span class="muted" style="text-transform:none;letter-spacing:0">— click to drill down</span></h2>
   <table><tbody>
     {% for tpl, n in top_messages %}
-      <tr><td style="color:var(--accent);font-weight:650;width:1%">{{ n }}</td><td class="mono" style="font-size:12.5px">{{ tpl }}</td></tr>
+      <tr><td style="color:var(--accent);font-weight:650;width:1%">{{ n }}</td>
+        <td class="mono" style="font-size:12.5px"><a href="/datasets/{{ dataset.id }}/pattern?t={{ tpl | urlencode }}">{{ tpl }}</a></td></tr>
     {% endfor %}
   </tbody></table>
 </div>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Alerts — Logsift{% endblock %}
+{% block crumb %}alert rules{% endblock %}
+{% block content %}
+
+<h1>Alert rules</h1>
+<p class="muted">Save conditions and see which fire against a dataset, live. A rule fires when the number
+  of matching records reaches its threshold.</p>
+
+{% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
+
+<form method="get" action="/alerts" class="card" style="margin-bottom:16px">
+  <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end">
+    <div>
+      <label for="dataset">Evaluate against</label>
+      <select id="dataset" name="dataset" onchange="this.form.submit()">
+        {% for d in datasets %}<option value="{{ d.id }}" {% if chosen and chosen.id == d.id %}selected{% endif %}>{{ d.name }} (#{{ d.id }})</option>{% endfor %}
+      </select>
+    </div>
+    <div><button class="btn ghost" type="submit">Refresh</button></div>
+  </div>
+</form>
+
+<div class="card">
+  <h2>Rules
+    {% if chosen %}<span class="muted" style="text-transform:none;letter-spacing:0">— {{ fired }} of {{ rules | length }} firing on {{ chosen.name }}</span>{% endif %}</h2>
+  {% if results %}
+    <table>
+      <thead><tr><th>Status</th><th>Name</th><th>Condition</th><th>Count</th><th>Threshold</th><th></th></tr></thead>
+      <tbody>
+      {% for r in results %}
+        <tr>
+          <td><span class="pill {{ 'fired' if r.fired else 'ok' }}">{{ 'FIRED' if r.fired else 'ok' }}</span></td>
+          <td><strong>{{ r.rule.name }}</strong></td>
+          <td class="muted">{{ r.rule.describe() }}</td>
+          <td class="{{ 'delta-up' if r.fired else '' }}" style="font-weight:650">{{ "{:,}".format(r.count) }}</td>
+          <td class="muted">{{ r.threshold }}</td>
+          <td style="width:1%">
+            <form method="post" action="/alerts/{{ r.rule.id }}/delete" style="margin:0">
+              <input type="hidden" name="dataset" value="{{ chosen.id if chosen else '' }}">
+              <button class="btn ghost sm" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No rules yet — add one below.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Add a rule</h2>
+  <form method="post" action="/alerts">
+    <input type="hidden" name="dataset" value="{{ chosen.id if chosen else '' }}">
+    <div style="display:grid;grid-template-columns:1.4fr 1fr 0.6fr;gap:12px;margin-bottom:12px">
+      <div><label for="name">Name</label><input type="text" id="name" name="name" placeholder="Too many 500s"></div>
+      <div>
+        <label for="kind">Kind</label>
+        <select id="kind" name="kind">
+          <option value="level_count">level count (≥N at level)</option>
+          <option value="where_count">field match (≥N where key=value)</option>
+          <option value="message_count">message match (≥N containing text)</option>
+        </select>
+      </div>
+      <div><label for="threshold">Threshold</label><input type="text" id="threshold" name="threshold" value="1"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+      <div><label for="level">Level <span class="muted">(level count)</span></label><input type="text" id="level" name="level" placeholder="error"></div>
+      <div><label for="field">Field <span class="muted">(field match)</span></label><input type="text" id="field" name="field" placeholder="status"></div>
+      <div><label for="value">Value <span class="muted">(field match)</span></label><input type="text" id="value" name="value" placeholder="500"></div>
+      <div><label for="needle">Text <span class="muted">(message match)</span></label><input type="text" id="needle" name="needle" placeholder="timeout"></div>
+    </div>
+    <div style="margin-top:14px"><button class="btn" type="submit">Save rule</button></div>
+  </form>
+  <p class="muted" style="font-size:12.5px;margin-bottom:0">Fill only the inputs that apply to the kind you picked.
+    JSON: <a href="/alerts.json{% if chosen %}?dataset={{ chosen.id }}{% endif %}">/alerts.json</a></p>
+</div>
+
+{% endblock %}
