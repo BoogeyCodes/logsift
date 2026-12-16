@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logsift"
-version = "0.2.0"
+version = "0.3.0"
 description = "Filter, summarise and explore JSON or plain-text application logs — from the command line or a web console."
 readme = "README.md"
 license = { text = "MIT" }

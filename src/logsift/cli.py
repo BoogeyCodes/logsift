@@ -53,6 +53,9 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--db", default="logs.db", help="SQLite database path (default: logs.db)")
     serve_parser.add_argument("--host", default="127.0.0.1", help="interface to bind (default: 127.0.0.1)")
     serve_parser.add_argument("--port", type=int, default=8000, help="port to listen on (default: 8000)")
+    serve_parser.add_argument(
+        "--no-seed", action="store_true", help="do not seed a sample dataset into an empty database"
+    )
 
     for sub in (filter_parser, stats_parser):
         _add_common_arguments(sub)
@@ -223,7 +226,7 @@ def _serve(args: argparse.Namespace) -> int:
         return 1
     from logsift.web import create_app
 
-    app = create_app(args.db)
+    app = create_app(args.db, seed=not args.no_seed)
     print(f"logsift console on http://{args.host}:{args.port}", file=sys.stderr)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
