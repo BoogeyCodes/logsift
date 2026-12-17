@@ -54,6 +54,31 @@ the same filtered summary as the page — so the console doubles as an API. Run 
 docker build -t logsift . && docker run -p 8000:8000 -v "$PWD/data:/data" logsift
 ```
 
+### An observability console (v0.3)
+
+The console is now more than a dashboard. From any dataset you can open:
+
+**Field facets** — the top values of every structured field, and for numeric fields such as a latency
+`ms` or a `status` code, the full distribution: count, min/max/mean and **p50 / p90 / p99**
+percentiles (nearest-rank, computed in-process — the CLI stays dependency-free).
+
+![Field facets with latency percentiles](docs/facets.png)
+
+**Dataset compare** — diff a baseline against a candidate, a deploy before and after. It surfaces the
+change in volume and error rate, the error patterns that are **new** in B, the ones that
+**disappeared** from A, the per-level distribution diff and the top movers.
+
+![Compare two datasets](docs/compare.png)
+
+**Saved alert rules** — save conditions (≥N at a level, ≥N where `field=value`, ≥N messages containing
+text) and see which fire against a chosen dataset, live, with the matching count and sample records.
+
+![Alert rules firing live](docs/alerts.png)
+
+Plus **per-template drill-downs** (every record behind a message pattern, with its own timeline),
+**timeline spike flags** (buckets whose volume or errors are a statistical outlier are highlighted),
+and **export** of the currently filtered view as JSONL or CSV. Every one of these has a JSON twin.
+
 ## Why
 
 Production debugging usually starts with a log file and a vague question. Log platforms answer
@@ -151,8 +176,10 @@ pytest
 
 The test suite covers the parsers against real-world line shapes, the filter predicates, the
 aggregation maths, the CLI end to end on the files in [`examples/`](examples/), the SQLite store
-(round-tripping parsed records) and the web console via `TestClient` (upload, filtering, the JSON
-API, errors). CI runs it on Linux and Windows across Python 3.10 to 3.13.
+(round-tripping parsed records and persisting alert rules), the pure analysis modules (facet
+percentiles, alert evaluation, before/after compare, spike detection) and the web console via
+`TestClient` (upload, filtering, facets, compare, alerts, export, the JSON API, errors). CI runs it
+on Linux and Windows across Python 3.10 to 3.13.
 
 ## Project layout
 
@@ -163,7 +190,11 @@ src/logsift
 ├── filters.py    FilterSpec -> predicate, duration and key=value parsing
 ├── stats.py      message templating and bucketed summaries
 ├── models.py     Level enum and the Record dataclass
-├── store.py      SQLite persistence for uploaded datasets ([web])
+├── facets.py     field value facets and numeric percentiles (pure)
+├── alerts.py     saved alert rules and their evaluation (pure)
+├── compare.py    before/after dataset diffing (pure)
+├── insights.py   timeline spike detection (pure)
+├── store.py      SQLite persistence for datasets and alert rules ([web])
 ├── web.py        FastAPI console + JSON API ([web])
 └── templates/    the console's HTML (inline-styled, no asset pipeline)
 tests/            pytest suite
@@ -173,8 +204,8 @@ examples/         sample JSON and text logs used by the tests and the README
 ## Ideas for later
 
 - `--follow` / live tail in the console over a websocket
-- A histogram of field values (`--count-by status`)
-- Saved filters and shareable console links
+- Facets and percentiles from the CLI (`--count-by status`, `--pct ms`)
+- Alert rules that run on a schedule and notify a webhook
 
 ## License
 
